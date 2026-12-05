@@ -33,7 +33,7 @@ export default function ExportPdfButton({ cases, category }: { cases: CaseWithDi
       const shared = [c.species];
       if (isRehab) shared.push(c.daysInCare == null ? '' : `${c.daysInCare}d`);
       return [
-        c.caseNumber,
+        c.caseNumber || '',
         isRehab ? (c.wrmdCaseNumber || '') : (c.commonName || ''),
         ...shared,
         c.activeProblems,

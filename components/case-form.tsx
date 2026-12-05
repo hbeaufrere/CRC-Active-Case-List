@@ -67,7 +67,7 @@ export default function CaseForm({ initialData, mode, caseId }: CaseFormProps) {
         otherNotes: form.otherNotes || null,
         intakeReason: form.intakeReason || null,
         externalLink: form.externalLink || null,
-        caseNumber: form.caseNumber,
+        caseNumber: form.caseNumber.trim() || null,
       };
 
       const res = await fetch(url, {
@@ -119,13 +119,12 @@ export default function CaseForm({ initialData, mode, caseId }: CaseFormProps) {
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">VMACS Case Number *</label>
+          <label className="block text-sm font-medium text-slate-700 mb-1">VMACS Case Number</label>
           <input
             type="text"
             value={form.caseNumber}
             onChange={e => updateField('caseNumber', e.target.value)}
-            required
-            placeholder="Enter VMACS case number"
+            placeholder="Leave blank if none"
             className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
           />
         </div>

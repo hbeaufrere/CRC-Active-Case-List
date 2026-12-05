@@ -104,9 +104,17 @@ export default function CaseTable({ cases, category }: { cases: CaseWithDisplay[
                     <span className={`block w-2.5 h-2.5 rounded-full ${config.dotColor} ${c.displayUrgency === 'critical' ? 'animate-pulse' : ''}`} />
                   </td>
                   <td className="px-3 py-3">
-                    <span className="text-blue-700 font-medium">
-                      {c.caseNumber}
-                    </span>
+                    {c.caseNumber ? (
+                      <span className="text-blue-700 font-medium">{c.caseNumber}</span>
+                    ) : (
+                      <>
+                        <span className="text-slate-400">—</span>
+                        {/* The WRMD column is hidden on phones; without a VMACS number it is the only identifier. */}
+                        {c.wrmdCaseNumber && (
+                          <span className="sm:hidden ml-1 text-blue-700 font-medium">WRMD {c.wrmdCaseNumber}</span>
+                        )}
+                      </>
+                    )}
                     {c.commonName && (
                       <div className="text-xs text-slate-400 mt-0.5">{c.commonName}</div>
                     )}

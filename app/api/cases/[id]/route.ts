@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { cases, caseHistory } from '@/db/schema';
-import { eq, desc, sql } from 'drizzle-orm';
+import { and, eq, desc, ne, sql } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
+import { ensureCaseNumberOptional } from '@/lib/case-schema';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -42,6 +43,34 @@ export async function PUT(request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: 'Case not found' }, { status: 404 });
     }
     const current = currentResult[0];
+
+    // The VMACS number is optional. Blank is stored as NULL (see POST /api/cases).
+    if ('caseNumber' in body) {
+      const caseNumber: string | null =
+        typeof body.caseNumber === 'string' && body.caseNumber.trim() ? body.caseNumber.trim() : null;
+      body.caseNumber = caseNumber;
+
+      if (caseNumber && caseNumber !== current.caseNumber) {
+        // A number is often added after the case was created without one — say plainly when it is already taken.
+        const taken = await db.select({ id: cases.id }).from(cases)
+          .where(and(eq(cases.caseNumber, caseNumber), ne(cases.id, caseId)));
+        if (taken.length > 0) {
+          return NextResponse.json({ error: `Case number "${caseNumber}" already exists` }, { status: 409 });
+        }
+      }
+
+      if (!caseNumber && current.caseNumber) {
+        try {
+          await ensureCaseNumberOptional();
+        } catch (error) {
+          console.error('Could not make the VMACS number optional:', error);
+          return NextResponse.json(
+            { error: 'The VMACS number could not be removed: the database could not be updated to allow it. Nothing was changed.' },
+            { status: 500 }
+          );
+        }
+      }
+    }
 
     // Build update object and track changes
     const updates: Record<string, unknown> = {

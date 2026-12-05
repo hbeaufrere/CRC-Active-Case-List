@@ -185,13 +185,12 @@ export default function NecropsyTab() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">VMACS ID *</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">VMACS ID</label>
                 <input
                   type="text"
                   value={form.vmthId}
                   onChange={e => setForm(p => ({ ...p, vmthId: e.target.value }))}
-                  required
-                  placeholder="VMACS case number"
+                  placeholder="Leave blank if none"
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
                 />
               </div>
@@ -344,7 +343,7 @@ export default function NecropsyTab() {
                 {sortedNecropsies.map(n => (
                   <tr key={n.id} onClick={() => startEdit(n)} className="border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer">
                     <td className="px-3 py-3 whitespace-nowrap">{n.dateDied}</td>
-                    <td className="px-3 py-3 font-medium text-blue-700">{n.vmthId}</td>
+                    <td className="px-3 py-3 font-medium text-blue-700">{n.vmthId || <span className="font-normal text-slate-400">—</span>}</td>
                     <td className="px-3 py-3 hidden sm:table-cell text-slate-600">{n.wrmdId || '—'}</td>
                     <td className="px-3 py-3">{n.species}</td>
                     <td className="px-3 py-3 hidden md:table-cell">

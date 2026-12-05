@@ -25,9 +25,6 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    if (!body.vmthId) {
-      return NextResponse.json({ error: 'VMACS ID is required' }, { status: 400 });
-    }
     if (!body.dateDied) {
       return NextResponse.json({ error: 'Date died/euthanized is required' }, { status: 400 });
     }
@@ -37,7 +34,8 @@ export async function POST(request: NextRequest) {
 
     await db.insert(necropsies).values({
       dateDied: body.dateDied,
-      vmthId: body.vmthId,
+      // Optional: not every bird has a VMACS number. Stored blank rather than NULL.
+      vmthId: typeof body.vmthId === 'string' ? body.vmthId.trim() : '',
       wrmdId: body.wrmdId || null,
       species: body.species,
       clinicalProblems: body.clinicalProblems || '',

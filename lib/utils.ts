@@ -190,6 +190,16 @@ export function compareCaseNumbers(a: string | null | undefined, b: string | nul
   return caseNumberCollator.compare(aVal, bVal);
 }
 
+/**
+ * What to call a case wherever it has to be named in one line (page titles, links, the change log): its VMACS number
+ * when it has one, otherwise its WRMD number.
+ */
+export function caseLabel(c: { caseNumber: string | null; wrmdCaseNumber?: string | null }): string {
+  if (c.caseNumber) return c.caseNumber;
+  if (c.wrmdCaseNumber) return `WRMD ${c.wrmdCaseNumber}`;
+  return 'No case number';
+}
+
 export function formatDateTime(isoString: string | null): string {
   if (!isoString) return '';
   try {
