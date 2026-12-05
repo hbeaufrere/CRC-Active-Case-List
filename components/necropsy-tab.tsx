@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { Necropsy } from '@/types';
 import TruncatedCell from './truncated-cell';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, todayInCalifornia } from '@/lib/utils';
 
 type NecSortColumn = 'species' | 'dateDied' | 'status';
 type SortDirection = 'asc' | 'desc';
@@ -64,7 +64,7 @@ export default function NecropsyTab() {
   }, [necropsies, sortColumn, sortDirection]);
 
   const emptyForm = {
-    dateDied: new Date().toISOString().split('T')[0],
+    dateDied: todayInCalifornia(),
     vmthId: '',
     wrmdId: '',
     species: '',

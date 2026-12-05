@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Case, Category, Status, Urgency } from '@/types';
 import { URGENCY_CONFIG, STATUS_CONFIG, LOCATION_OPTIONS } from '@/lib/constants';
+import { todayInCalifornia } from '@/lib/utils';
 
 interface CaseFormProps {
   initialData?: Partial<Case>;
@@ -27,7 +28,7 @@ export default function CaseForm({ initialData, mode, caseId }: CaseFormProps) {
     nextFollowUpDate: initialData?.nextFollowUpDate || '',
     status: initialData?.status || 'active' as Status,
     urgency: initialData?.urgency || 'moderate' as Urgency,
-    intakeDate: initialData?.intakeDate || new Date().toISOString().split('T')[0],
+    intakeDate: initialData?.intakeDate || todayInCalifornia(),
     intakeReason: initialData?.intakeReason || '',
     caseNumber: initialData?.caseNumber || '',
     wrmdCaseNumber: initialData?.wrmdCaseNumber || '',

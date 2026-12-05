@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { cases, caseHistory, necropsies } from '@/db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
+import { todayInCalifornia } from '@/lib/utils';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const dateDied = body.dateDied || new Date().toISOString().split('T')[0];
+    const dateDied = body.dateDied || todayInCalifornia();
 
     // Update case status to deceased
     const oldStatus = caseData.status;

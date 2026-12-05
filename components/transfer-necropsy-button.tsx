@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { todayInCalifornia } from '@/lib/utils';
 
 export default function TransferNecropsyButton({ caseId }: { caseId: number }) {
   const router = useRouter();
   const [showConfirm, setShowConfirm] = useState(false);
-  const [dateDied, setDateDied] = useState(new Date().toISOString().split('T')[0]);
+  const [dateDied, setDateDied] = useState(todayInCalifornia());
   const [loading, setLoading] = useState(false);
 
   async function handleTransfer() {

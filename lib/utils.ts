@@ -1,9 +1,19 @@
 import { differenceInDays, format, parseISO } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
+import { formatInTimeZone, toZonedTime } from 'date-fns-tz';
 import type { Urgency, FollowUpStatus, Status, Case, CaseWithDisplay, SortColumn, SortDirection } from '@/types';
 import { URGENCY_ORDER } from './constants';
 
 const LA_TZ = 'America/Los_Angeles';
+
+/**
+ * Today's calendar date in California as `yyyy-MM-dd`, for defaulting date
+ * fields. Deliberately not the UTC date (which is already "tomorrow" from late
+ * afternoon in California) nor the browser's own zone (which would differ
+ * between the server and client render).
+ */
+export function todayInCalifornia(): string {
+  return formatInTimeZone(new Date(), LA_TZ, 'yyyy-MM-dd');
+}
 
 export function escalateUrgency(current: Urgency): Urgency {
   const idx = URGENCY_ORDER.indexOf(current);
