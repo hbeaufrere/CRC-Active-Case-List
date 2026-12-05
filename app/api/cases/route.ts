@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { cases, caseHistory } from '@/db/schema';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth';
+import { ensureCaseNumberOptional } from '@/lib/case-schema';
 import type { Category, Status, Urgency } from '@/types';
 
 export async function GET(request: NextRequest) {
@@ -52,18 +53,30 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    const caseNumber = body.caseNumber;
-    if (!caseNumber) {
-      return NextResponse.json({ error: 'Case number is required' }, { status: 400 });
+    // The VMACS number is optional: not every bird has one. Blank is stored as NULL, never as an empty string, so that
+    // any number of cases can be without one while real numbers stay unique.
+    const caseNumber: string | null =
+      typeof body.caseNumber === 'string' && body.caseNumber.trim() ? body.caseNumber.trim() : null;
+
+    if (caseNumber) {
+      // Check for duplicate case number
+      const existing = await db.select({ id: cases.id }).from(cases).where(eq(cases.caseNumber, caseNumber));
+      if (existing.length > 0) {
+        return NextResponse.json({ error: `Case number "${caseNumber}" already exists` }, { status: 409 });
+      }
+    } else {
+      try {
+        await ensureCaseNumberOptional();
+      } catch (error) {
+        console.error('Could not make the VMACS number optional:', error);
+        return NextResponse.json(
+          { error: 'This case could not be saved without a VMACS number: the database could not be updated to allow it. Nothing was changed.' },
+          { status: 500 }
+        );
+      }
     }
 
-    // Check for duplicate case number
-    const existing = await db.select({ id: cases.id }).from(cases).where(eq(cases.caseNumber, caseNumber));
-    if (existing.length > 0) {
-      return NextResponse.json({ error: `Case number "${caseNumber}" already exists` }, { status: 409 });
-    }
-
-    await db.insert(cases).values({
+    const inserted = await db.insert(cases).values({
       caseNumber,
       category: body.category || 'rehab',
       species: body.species || '',
@@ -84,17 +97,16 @@ export async function POST(request: NextRequest) {
       externalLink: body.externalLink || null,
       updatedBy: session.initials,
       createdBy: session.initials,
-    });
+    }).returning();
 
-    // Fetch the newly created case by case number
-    const newCaseResult = await db.select().from(cases).where(eq(cases.caseNumber, caseNumber));
-    const newCase = newCaseResult[0];
+    // The row as inserted — it can no longer be looked up by case number, since there may not be one.
+    const newCase = inserted[0];
 
     // Log creation in history
     await db.insert(caseHistory).values({
       caseId: newCase.id,
       fieldChanged: 'case_created',
-      newValue: caseNumber,
+      newValue: caseNumber ?? (newCase.wrmdCaseNumber ? `WRMD ${newCase.wrmdCaseNumber}` : null),
       changedBy: session.initials,
     });
 

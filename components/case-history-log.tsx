@@ -5,6 +5,7 @@ import type { CaseHistory } from '@/types';
 import { formatDateTime } from '@/lib/utils';
 
 const FIELD_LABELS: Record<string, string> = {
+  caseNumber: 'VMACS Case Number',
   species: 'Species',
   commonName: 'Nickname',
   bandNumber: 'Band/ID Number',

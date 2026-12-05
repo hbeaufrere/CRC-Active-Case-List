@@ -88,6 +88,7 @@ export default async function DashboardPage({
       .select({
         caseId: caseHistory.caseId,
         caseNumber: cases.caseNumber,
+        wrmdCaseNumber: cases.wrmdCaseNumber,
         species: cases.species,
         commonName: cases.commonName,
         oldValue: caseHistory.oldValue,
@@ -109,6 +110,7 @@ export default async function DashboardPage({
     statusChanges = recentStatusChanges.map(r => ({
       caseId: r.caseId,
       caseNumber: r.caseNumber,
+      wrmdCaseNumber: r.wrmdCaseNumber,
       species: r.species,
       commonName: r.commonName,
       oldStatus: r.oldValue,

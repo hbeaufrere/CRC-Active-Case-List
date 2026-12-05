@@ -46,7 +46,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     // Create necropsy record
     await db.insert(necropsies).values({
       dateDied,
-      vmthId: caseData.caseNumber,
+      // A case may have no VMACS number; the necropsy list stores that as blank.
+      vmthId: caseData.caseNumber || '',
       wrmdId: caseData.wrmdCaseNumber || null,
       species: caseData.species,
       clinicalProblems: caseData.activeProblems,

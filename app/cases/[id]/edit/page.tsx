@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { getSession } from '@/lib/auth';
 import { redirect, notFound } from 'next/navigation';
 import type { Case } from '@/types';
+import { caseLabel } from '@/lib/utils';
 import Navbar from '@/components/navbar';
 import CaseForm from '@/components/case-form';
 import Link from 'next/link';
@@ -35,7 +36,7 @@ export default async function EditCasePage({
             &larr; Back to Case
           </Link>
           <h1 className="text-2xl font-bold text-slate-800 mt-2">
-            Edit {caseData.caseNumber}
+            Edit {caseLabel(caseData)}
           </h1>
         </div>
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">

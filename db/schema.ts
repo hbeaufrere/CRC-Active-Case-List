@@ -3,7 +3,8 @@ import { sql } from 'drizzle-orm';
 
 export const cases = sqliteTable('cases', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  caseNumber: text('case_number').notNull().unique(),
+  // VMACS number. Optional — not every bird has one (lib/case-schema.ts relaxes older databases).
+  caseNumber: text('case_number').unique(),
   category: text('category').notNull().$type<'rehab' | 'ambassador'>(),
   species: text('species').notNull(),
   commonName: text('common_name'),

@@ -5,7 +5,8 @@ export type FollowUpStatus = 'overdue' | 'due_today' | 'upcoming' | 'scheduled' 
 
 export interface Case {
   id: number;
-  caseNumber: string;
+  /** VMACS number; null when the bird has none. */
+  caseNumber: string | null;
   category: Category;
   species: string;
   commonName: string | null;
@@ -82,7 +83,8 @@ export interface Necropsy {
 
 export interface StatusChangeEntry {
   caseId: number;
-  caseNumber: string;
+  caseNumber: string | null;
+  wrmdCaseNumber: string | null;
   species: string;
   commonName: string | null;
   oldStatus: string | null;

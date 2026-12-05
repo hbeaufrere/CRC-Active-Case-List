@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { StatusChangeEntry } from '@/types';
 import { STATUS_CONFIG } from '@/lib/constants';
 import type { Status } from '@/types';
-import { formatDateTime } from '@/lib/utils';
+import { caseLabel, formatDateTime } from '@/lib/utils';
 
 export default function RecentStatusChanges({ changes }: { changes: StatusChangeEntry[] }) {
   if (changes.length === 0) {
@@ -40,7 +40,7 @@ export default function RecentStatusChanges({ changes }: { changes: StatusChange
                 <tr key={i} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                   <td className="px-3 py-3">
                     <Link href={`/cases/${c.caseId}`} className="text-blue-700 hover:text-blue-900 font-medium hover:underline">
-                      {c.caseNumber}
+                      {caseLabel(c)}
                     </Link>
                     {c.commonName && (
                       <div className="text-xs text-slate-400 mt-0.5">{c.commonName}</div>

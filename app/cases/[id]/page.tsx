@@ -3,7 +3,7 @@ import { cases, caseHistory } from '@/db/schema';
 import { eq, desc } from 'drizzle-orm';
 import { getSession } from '@/lib/auth';
 import { redirect, notFound } from 'next/navigation';
-import { enrichCaseWithDisplay, formatDateTime, formatDate } from '@/lib/utils';
+import { caseLabel, enrichCaseWithDisplay, formatDateTime, formatDate } from '@/lib/utils';
 import { URGENCY_CONFIG, STATUS_CONFIG } from '@/lib/constants';
 import type { Case, CaseHistory as CaseHistoryType } from '@/types';
 import Navbar from '@/components/navbar';
@@ -53,7 +53,7 @@ export default async function CaseDetailPage({
           <div className="flex items-center justify-between mt-2">
             <div>
               <h1 className="text-2xl font-bold text-slate-800">
-                {caseData.caseNumber}
+                {caseLabel(caseData)}
                 {caseData.commonName && (
                   <span className="text-slate-400 font-normal ml-2">&mdash; {caseData.commonName}</span>
                 )}
