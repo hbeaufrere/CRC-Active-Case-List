@@ -1,5 +1,5 @@
 import { db } from '@/db';
-import { cases, caseHistory, necropsies } from '@/db/schema';
+import { cases, caseHistory } from '@/db/schema';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
@@ -12,6 +12,8 @@ import SearchFilterBar from '@/components/search-filter-bar';
 import SummaryStats from '@/components/summary-stats';
 import RecentStatusChanges from '@/components/recent-status-changes';
 import NecropsyTab from '@/components/necropsy-tab';
+import ImportWrmdButton from '@/components/import-wrmd-button';
+import { getNecropsyView } from '@/lib/control-board';
 import AnnualExamsTab from '@/components/annual-exams-tab';
 import { annualExamBirdCount, annualExamsEnabled } from '@/lib/annual-exams';
 import ExportPdfButton from '@/components/export-pdf-button';
@@ -56,7 +58,7 @@ export default async function DashboardPage({
   let rehabCountNum = 0;
   let ambassadorCountNum = 0;
   let statusChanges: StatusChangeEntry[] = [];
-  let necropsyCountNum = 0;
+  let necropsyView: Awaited<ReturnType<typeof getNecropsyView>> = { updatedAt: null, records: [], earlier: [] };
 
   try {
     allCases = await db.select().from(cases).where(and(...conditions));
@@ -123,13 +125,9 @@ export default async function DashboardPage({
   }
 
   try {
-    // Get necropsy count
-    const necropsyCountResult = await db
-      .select({ count: sql<number>`COUNT(*)` })
-      .from(necropsies);
-    necropsyCountNum = Number(necropsyCountResult[0]?.count) || 0;
+    necropsyView = await getNecropsyView();
   } catch (error) {
-    console.error('Failed to fetch necropsy count:', error);
+    console.error('Failed to fetch necropsies:', error);
   }
 
   const enrichedCases = allCases.map(c => enrichCaseWithDisplay(c as Case));
@@ -153,13 +151,14 @@ export default async function DashboardPage({
               rehabCount={rehabCountNum}
               ambassadorCount={ambassadorCountNum}
               recentCount={statusChanges.length}
-              necropsyCount={necropsyCountNum}
+              necropsyCount={necropsyView.updatedAt ? necropsyView.records.length : necropsyView.earlier.length}
               showAnnual={showAnnual}
               annualCount={annualCount}
             />
             {isCaseTab && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <ExportPdfButton cases={sortedCases} category={category} />
+                {category === 'rehab' && <ImportWrmdButton />}
                 <Link
                   href="/cases/new"
                   className="inline-flex items-center gap-2 px-4 py-2 bg-blue-700 text-white text-sm font-medium rounded-lg hover:bg-blue-800 transition-colors no-print"
@@ -196,7 +195,7 @@ export default async function DashboardPage({
           )}
 
           {activeTab === 'necropsies' && (
-            <NecropsyTab />
+            <NecropsyTab {...necropsyView} />
           )}
 
           {activeTab === 'annual' && showAnnual && (

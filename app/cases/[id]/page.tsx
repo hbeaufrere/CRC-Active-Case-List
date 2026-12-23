@@ -12,7 +12,7 @@ import FollowUpIndicator from '@/components/follow-up-indicator';
 import CaseHistoryLog from '@/components/case-history-log';
 import Link from 'next/link';
 import DeleteCaseButton from '@/components/delete-case-button';
-import TransferNecropsyButton from '@/components/transfer-necropsy-button';
+import { wrmdUrl } from '@/lib/wrmd';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +40,8 @@ export default async function CaseDetailPage({
     .orderBy(desc(caseHistory.changedAt));
 
   const statusConfig = STATUS_CONFIG[caseData.status];
+  // Resident birds have a separate WRMD account that reuses the same numbers, so only rehab birds get a link.
+  const birdInWrmd = caseData.category === 'rehab' ? wrmdUrl(caseData.wrmdCaseNumber) : '';
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -61,15 +63,22 @@ export default async function CaseDetailPage({
               <p className="text-lg text-slate-600">{caseData.species}</p>
             </div>
             <div className="flex items-center gap-3">
+              {birdInWrmd && (
+                <a
+                  href={birdInWrmd}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 text-sm font-medium text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
+                >
+                  Open in WRMD &#8599;
+                </a>
+              )}
               <Link
                 href={`/cases/${caseId}/edit`}
                 className="px-4 py-2 bg-blue-700 text-white text-sm font-medium rounded-lg hover:bg-blue-800 transition-colors"
               >
                 Edit Case
               </Link>
-              {(caseData.status === 'active' || caseData.status === 'permanent') && (
-                <TransferNecropsyButton caseId={caseId} />
-              )}
               <DeleteCaseButton caseId={caseId} />
             </div>
           </div>
@@ -95,11 +104,11 @@ export default async function CaseDetailPage({
           </div>
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
             <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Current Treatments</h2>
-            <p className="text-slate-700 whitespace-pre-wrap">{caseData.currentTreatments}</p>
+            <p className="text-slate-700 whitespace-pre-wrap">{caseData.currentTreatments || (birdInWrmd ? 'See WRMD' : '—')}</p>
           </div>
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
             <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Plan/Follow-up</h2>
-            <p className="text-slate-700 whitespace-pre-wrap">{caseData.plan}</p>
+            <p className="text-slate-700 whitespace-pre-wrap">{caseData.plan || (birdInWrmd ? 'See WRMD' : '—')}</p>
             {caseData.nextFollowUpDate && (
               <p className="text-slate-500 text-sm mt-2">Next follow-up: {formatDate(caseData.nextFollowUpDate)}</p>
             )}
