@@ -16,12 +16,20 @@ export default function Navbar({ initials }: { initials: string }) {
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center gap-3">
             <img src="/logo.png" alt="CRC Logo" className="h-10 w-auto rounded" />
-            <div className="text-2xl font-bold tracking-tight">CRC</div>
+            <div className="hidden sm:block text-2xl font-bold tracking-tight">CRC</div>
             <div className="hidden sm:block text-sm opacity-90">
               California Raptor Center &mdash; Active Case List
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
+            <a
+              href="https://wrmd.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium px-3 py-1.5 rounded-md bg-white text-blue-800 hover:bg-blue-50 transition-colors whitespace-nowrap"
+            >
+              WRMD &#8599;
+            </a>
             <span className="text-sm bg-blue-700 px-3 py-1 rounded-full">
               {initials}
             </span>

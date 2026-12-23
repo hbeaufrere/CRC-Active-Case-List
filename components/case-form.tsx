@@ -178,6 +178,10 @@ export default function CaseForm({ initialData, mode, caseId }: CaseFormProps) {
               className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm bg-white"
             >
               <option value="">Select location...</option>
+              {/* a location imported from WRMD may not be one of ours: keep it selectable */}
+              {form.location && !(LOCATION_OPTIONS as readonly string[]).includes(form.location) && (
+                <option value={form.location}>{form.location}</option>
+              )}
               {LOCATION_OPTIONS.map(loc => (
                 <option key={loc} value={loc}>{loc}</option>
               ))}
@@ -200,26 +204,24 @@ export default function CaseForm({ initialData, mode, caseId }: CaseFormProps) {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">Current Treatments *</label>
+        <label className="block text-sm font-medium text-slate-700 mb-1">Current Treatments</label>
         <textarea
           value={form.currentTreatments}
           onChange={e => updateField('currentTreatments', e.target.value)}
-          required
           rows={3}
           className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-          placeholder="Medications, therapies..."
+          placeholder="Leave blank if entered in WRMD"
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">Plan/Follow-up *</label>
+        <label className="block text-sm font-medium text-slate-700 mb-1">Plan/Follow-up</label>
         <textarea
           value={form.plan}
           onChange={e => updateField('plan', e.target.value)}
-          required
           rows={2}
           className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-          placeholder="Next steps..."
+          placeholder="Leave blank if entered in WRMD"
         />
       </div>
 

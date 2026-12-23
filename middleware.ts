@@ -10,8 +10,9 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // The CRC Control Board reads the annual exams with a sync token (checked in the route itself)
-  if (pathname.startsWith('/api/annual-exams') && request.headers.get('authorization')) {
+  // The CRC Control Board exchanges the annual exams, necropsies and WRMD birds with a sync token (checked in each route)
+  const controlBoard = pathname.startsWith('/api/annual-exams') || pathname === '/api/necropsies/sync' || pathname === '/api/wrmd/sync';
+  if (controlBoard && request.headers.get('authorization')) {
     return NextResponse.next();
   }
 

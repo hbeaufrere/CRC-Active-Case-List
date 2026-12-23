@@ -1,396 +1,173 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import type { Necropsy } from '@/types';
-import TruncatedCell from './truncated-cell';
-import { formatDateTime } from '@/lib/utils';
+import { Fragment, useMemo, useState } from 'react';
+import type { MirrorNecropsy } from '@/lib/control-board';
+import type { SortDirection } from '@/types';
+import { compareCaseNumbers, formatDate, formatDateTime } from '@/lib/utils';
 
-type NecSortColumn = 'species' | 'dateDied' | 'status';
-type SortDirection = 'asc' | 'desc';
+type Column = 'dateDied' | 'species' | 'reportStatus' | 'wrmdNo';
 
-function SortIcon({ active, direction }: { active: boolean; direction: SortDirection }) {
+const STATUS: Record<string, { label: string; style: string }> = {
+  preliminary: { label: 'Preliminary', style: 'bg-yellow-100 text-yellow-800' },
+  final: { label: 'Final', style: 'bg-green-100 text-green-800' },
+  addendum: { label: 'Final + addendum', style: 'bg-green-100 text-green-800' },
+};
+const STATUS_ORDER = ['', 'preliminary', 'final', 'addendum'];
+
+/** View only: the list is Dr. Beaufrère's, sent here by the CRC Control Board. Nothing on this tab can be changed. */
+export default function NecropsyTab({ updatedAt, records, earlier }: { updatedAt: string | null; records: MirrorNecropsy[]; earlier: MirrorNecropsy[] }) {
   return (
-    <svg className={`inline w-3.5 h-3.5 ml-1 ${active ? 'text-blue-700' : 'text-slate-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      {direction === 'asc' || !active ? (
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={active && direction === 'desc' ? 'M19 9l-7 7-7-7' : 'M5 15l7-7 7 7'} />
+    <div className="space-y-4">
+      <div className="bg-blue-50 border border-blue-100 rounded-lg px-4 py-3 text-sm text-slate-700">
+        <span className="font-semibold">For information only.</span> Beaufrère automatically updates this list; there is nothing to enter here.
+        {updatedAt && <span className="text-slate-500"> Last update: {formatDateTime(updatedAt)}.</span>}
+      </div>
+      {updatedAt ? (
+        <>
+          <NecropsyTable rows={records} />
+          {earlier.length > 0 && (
+            <details className="bg-white rounded-lg border border-slate-200 p-3">
+              <summary className="text-sm text-slate-600 cursor-pointer">Older entries typed in this app, not in the list above ({earlier.length})</summary>
+              <div className="mt-3"><NecropsyTable rows={earlier} /></div>
+            </details>
+          )}
+        </>
       ) : (
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        <NecropsyTable rows={earlier} />
       )}
-    </svg>
+    </div>
   );
 }
 
-export default function NecropsyTab() {
-  const [necropsies, setNecropsies] = useState<Necropsy[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [error, setError] = useState('');
-  const [speciesList, setSpeciesList] = useState<{ id: number; commonName: string }[]>([]);
-  const [sortColumn, setSortColumn] = useState<NecSortColumn | null>(null);
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+function NecropsyTable({ rows }: { rows: MirrorNecropsy[] }) {
+  const [sort, setSort] = useState<{ column: Column; direction: SortDirection }>({ column: 'dateDied', direction: 'desc' });
+  const [open, setOpen] = useState<number | null>(null);
+  const [q, setQ] = useState('');
 
-  function handleSort(column: NecSortColumn) {
-    if (sortColumn === column) {
-      if (sortDirection === 'asc') {
-        setSortDirection('desc');
-      } else {
-        setSortColumn(null);
-        setSortDirection('asc');
-      }
-    } else {
-      setSortColumn(column);
-      setSortDirection('asc');
-    }
-  }
-
-  const sortedNecropsies = useMemo(() => {
-    if (!sortColumn) return necropsies;
-    return [...necropsies].sort((a, b) => {
-      let cmp = 0;
-      switch (sortColumn) {
-        case 'species':
-          cmp = a.species.localeCompare(b.species);
-          break;
-        case 'dateDied':
-          cmp = a.dateDied.localeCompare(b.dateDied);
-          break;
-        case 'status':
-          cmp = (a.isFinal ? 1 : 0) - (b.isFinal ? 1 : 0);
-          break;
-      }
-      return sortDirection === 'desc' ? -cmp : cmp;
-    });
-  }, [necropsies, sortColumn, sortDirection]);
-
-  const emptyForm = {
-    dateDied: new Date().toISOString().split('T')[0],
-    vmthId: '',
-    wrmdId: '',
-    species: '',
-    clinicalProblems: '',
-    results: '',
-    isFinal: false,
-    necropsyLink: '',
-  };
-  const [form, setForm] = useState(emptyForm);
-
-  useEffect(() => {
-    fetchNecropsies();
-    fetch('/api/species')
-      .then(res => res.json())
-      .then(data => { if (Array.isArray(data)) setSpeciesList(data); })
-      .catch(() => {});
-  }, []);
-
-  async function fetchNecropsies() {
-    try {
-      const res = await fetch('/api/necropsies');
-      if (res.ok) {
-        const data = await res.json();
-        setNecropsies(data);
-      }
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function startEdit(n: Necropsy) {
-    setForm({
-      dateDied: n.dateDied,
-      vmthId: n.vmthId,
-      wrmdId: n.wrmdId || '',
-      species: n.species,
-      clinicalProblems: n.clinicalProblems,
-      results: n.results || '',
-      isFinal: n.isFinal || false,
-      necropsyLink: n.necropsyLink || '',
-    });
-    setEditingId(n.id);
-    setShowForm(true);
-    setError('');
-  }
-
-  function cancelForm() {
-    setForm(emptyForm);
-    setEditingId(null);
-    setShowForm(false);
-    setError('');
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError('');
-
-    const url = editingId ? `/api/necropsies/${editingId}` : '/api/necropsies';
-    const method = editingId ? 'PUT' : 'POST';
-
-    try {
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+  const shown = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const flip = sort.direction === 'desc' ? -1 : 1;
+    return rows
+      .map((r, id) => ({ ...r, id }))
+      .filter(r => {
+        const hay = `${r.pathNo} ${r.vmacsNo} ${r.wrmdNo} ${r.species} ${r.name} ${r.diagnoses} ${r.secondaryDx} ${r.addendumDx} ${r.summary}`.toLowerCase();
+        return words.every(w => hay.includes(w));
+      })
+      .sort((a, b) => {
+        if (sort.column === 'wrmdNo') return a.wrmdNo && b.wrmdNo ? flip * compareCaseNumbers(a.wrmdNo, b.wrmdNo) : compareCaseNumbers(a.wrmdNo, b.wrmdNo);
+        if (sort.column === 'reportStatus') return flip * (STATUS_ORDER.indexOf(a.reportStatus) - STATUS_ORDER.indexOf(b.reportStatus));
+        return flip * a[sort.column].localeCompare(b[sort.column]);
       });
+  }, [rows, q, sort]);
 
-      if (!res.ok) {
-        const data = await res.json();
-        setError(data.error || 'Failed to save');
-        return;
-      }
-
-      cancelForm();
-      fetchNecropsies();
-    } catch {
-      setError('Network error. Please try again.');
-    }
+  if (!rows.length) {
+    return <div className="text-center py-12 bg-white rounded-lg border border-slate-200 text-slate-500">No necropsy records</div>;
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm('Are you sure you want to delete this necropsy record?')) return;
-
-    try {
-      const res = await fetch(`/api/necropsies/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        fetchNecropsies();
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  if (loading) {
-    return <div className="text-center py-8 text-slate-500">Loading...</div>;
-  }
+  const th = 'px-3 py-3 text-left font-semibold text-slate-600';
+  const header = (column: Column, label: string, extra = '') => (
+    <th className={`${th} ${extra}`} aria-sort={sort.column !== column ? 'none' : sort.direction === 'asc' ? 'ascending' : 'descending'}>
+      <button
+        onClick={() => setSort(s => ({ column, direction: s.column === column && s.direction === 'asc' ? 'desc' : 'asc' }))}
+        className={`font-semibold hover:text-blue-700 ${sort.column === column ? 'text-blue-700' : ''}`}
+      >
+        {label} {sort.column === column ? (sort.direction === 'asc' ? '↑' : '↓') : ''}
+      </button>
+    </th>
+  );
 
   return (
-    <div>
-      {/* Add/Edit Form */}
-      {showForm ? (
-        <div className="bg-white rounded-lg border border-slate-200 p-5 mb-4">
-          <h3 className="text-sm font-semibold text-slate-700 mb-4">
-            {editingId ? 'Edit Necropsy Record' : 'New Necropsy Record'}
-          </h3>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Date Died/Euthanized *</label>
-                <input
-                  type="date"
-                  value={form.dateDied}
-                  onChange={e => setForm(p => ({ ...p, dateDied: e.target.value }))}
-                  required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">VMACS ID</label>
-                <input
-                  type="text"
-                  value={form.vmthId}
-                  onChange={e => setForm(p => ({ ...p, vmthId: e.target.value }))}
-                  placeholder="Leave blank if none"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">WRMD ID</label>
-                <input
-                  type="text"
-                  value={form.wrmdId}
-                  onChange={e => setForm(p => ({ ...p, wrmdId: e.target.value }))}
-                  placeholder="WRMD case number"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Species *</label>
-              <input
-                list="necropsy-species-list"
-                type="text"
-                value={form.species}
-                onChange={e => setForm(p => ({ ...p, species: e.target.value }))}
-                required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-                placeholder="Start typing..."
-              />
-              <datalist id="necropsy-species-list">
-                {speciesList.map(s => (
-                  <option key={s.id} value={s.commonName} />
-                ))}
-              </datalist>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Clinical Problems *</label>
-              <textarea
-                value={form.clinicalProblems}
-                onChange={e => setForm(p => ({ ...p, clinicalProblems: e.target.value }))}
-                required
-                rows={3}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-                placeholder="Clinical problems..."
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Prelim/Final Results</label>
-              <textarea
-                value={form.results}
-                onChange={e => setForm(p => ({ ...p, results: e.target.value }))}
-                rows={3}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-                placeholder="Necropsy results..."
-              />
-            </div>
-
-            <div className="flex items-center gap-6">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.isFinal}
-                  onChange={e => setForm(p => ({ ...p, isFinal: e.target.checked }))}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span className="text-sm text-slate-700">Final results</span>
-              </label>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Necropsy Link</label>
-              <input
-                type="url"
-                value={form.necropsyLink}
-                onChange={e => setForm(p => ({ ...p, necropsyLink: e.target.value }))}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
-                placeholder="https://..."
-              />
-            </div>
-
-            {error && (
-              <div className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg border border-red-200">
-                {error}
-              </div>
-            )}
-
-            <div className="flex gap-3 justify-end">
-              <button
-                type="button"
-                onClick={cancelForm}
-                className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-6 py-2 bg-blue-700 text-white text-sm font-medium rounded-lg hover:bg-blue-800 transition-colors"
-              >
-                {editingId ? 'Save Changes' : 'Add Record'}
-              </button>
-            </div>
-          </form>
-        </div>
-      ) : (
-        <div className="mb-4">
-          <button
-            onClick={() => { setShowForm(true); setEditingId(null); setForm(emptyForm); }}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-700 text-white text-sm font-medium rounded-lg hover:bg-blue-800 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            New Necropsy
-          </button>
-        </div>
-      )}
-
-      {/* Necropsy List */}
-      {necropsies.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-lg border border-slate-200">
-          <p className="text-slate-500 text-lg">No necropsy records</p>
-          <p className="text-slate-400 text-sm mt-1">Click &quot;New Necropsy&quot; to add one</p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="px-3 py-3 text-left font-semibold text-slate-600 cursor-pointer select-none hover:text-blue-700 transition-colors" onClick={() => handleSort('dateDied')}>
-                    Date
-                    <SortIcon active={sortColumn === 'dateDied'} direction={sortDirection} />
-                  </th>
-                  <th className="px-3 py-3 text-left font-semibold text-slate-600">VMACS ID</th>
-                  <th className="px-3 py-3 text-left font-semibold text-slate-600 hidden sm:table-cell">WRMD ID</th>
-                  <th className="px-3 py-3 text-left font-semibold text-slate-600 cursor-pointer select-none hover:text-blue-700 transition-colors" onClick={() => handleSort('species')}>
-                    Species
-                    <SortIcon active={sortColumn === 'species'} direction={sortDirection} />
-                  </th>
-                  <th className="px-3 py-3 text-left font-semibold text-slate-600 hidden md:table-cell">Clinical Problems</th>
-                  <th className="px-3 py-3 text-left font-semibold text-slate-600 hidden lg:table-cell">Results</th>
-                  <th className="px-3 py-3 text-left font-semibold text-slate-600 cursor-pointer select-none hover:text-blue-700 transition-colors" onClick={() => handleSort('status')}>
-                    Status
-                    <SortIcon active={sortColumn === 'status'} direction={sortDirection} />
-                  </th>
-                  <th className="px-3 py-3 text-left font-semibold text-slate-600 hidden sm:table-cell">Updated</th>
-                  <th className="px-3 py-3 text-right font-semibold text-slate-600">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedNecropsies.map(n => (
-                  <tr key={n.id} onClick={() => startEdit(n)} className="border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer">
-                    <td className="px-3 py-3 whitespace-nowrap">{n.dateDied}</td>
-                    <td className="px-3 py-3 font-medium text-blue-700">{n.vmthId || <span className="font-normal text-slate-400">—</span>}</td>
-                    <td className="px-3 py-3 hidden sm:table-cell text-slate-600">{n.wrmdId || '—'}</td>
-                    <td className="px-3 py-3">{n.species}</td>
-                    <td className="px-3 py-3 hidden md:table-cell">
-                      <TruncatedCell text={n.clinicalProblems} className="max-w-xs text-slate-600" />
+    <div className="space-y-3">
+      <input
+        value={q}
+        onChange={e => setQ(e.target.value)}
+        placeholder="Search diagnoses, species, numbers…"
+        aria-label="Search necropsies"
+        className="w-full sm:max-w-md px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+      />
+      <div className="bg-white rounded-lg border border-slate-200 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-slate-50 border-b border-slate-200">
+              {header('dateDied', 'Date')}
+              {header('species', 'Species')}
+              {header('wrmdNo', 'WRMD #', 'hidden sm:table-cell')}
+              <th className={`${th} hidden md:table-cell`}>VMACS #</th>
+              <th className={th}>Diagnoses</th>
+              {header('reportStatus', 'Report')}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map(r => {
+              const lines = r.diagnoses.split('\n').map(l => l.trim()).filter(Boolean);
+              const isOpen = open === r.id;
+              return (
+                <Fragment key={r.id}>
+                  <tr onClick={() => setOpen(isOpen ? null : r.id)} className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer align-top">
+                    <td className="px-3 py-3 whitespace-nowrap">{formatDate(r.dateDied) || '—'}</td>
+                    <td className="px-3 py-3">
+                      <button aria-expanded={isOpen} className="text-left text-blue-700 font-medium">{r.species || '—'}</button>
+                      {r.name && <div className="text-xs text-slate-400">{r.name}</div>}
                     </td>
-                    <td className="px-3 py-3 hidden lg:table-cell">
-                      <TruncatedCell text={n.results} className="max-w-xs text-slate-600" />
+                    <td className="px-3 py-3 hidden sm:table-cell text-slate-600 whitespace-nowrap">
+                      {r.wrmdNo || '—'}
+                      {r.wrmdUnconfirmed && <span className="text-xs text-amber-700" title="Matched by species and date, not confirmed yet"> (to confirm)</span>}
+                    </td>
+                    <td className="px-3 py-3 hidden md:table-cell text-slate-600 whitespace-nowrap">{r.vmacsNo || '—'}</td>
+                    <td className="px-3 py-3 text-slate-600">
+                      {lines[0] || '—'}
+                      {lines.length > 1 && !isOpen && <span className="text-xs text-slate-400"> +{lines.length - 1} more</span>}
                     </td>
                     <td className="px-3 py-3">
-                      {n.isFinal ? (
-                        <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Final</span>
-                      ) : (
-                        <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Prelim</span>
-                      )}
-                      {n.necropsyLink && (
-                        <a href={n.necropsyLink} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="ml-2 text-blue-600 hover:text-blue-800 text-xs underline">
-                          Link
-                        </a>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 hidden sm:table-cell">
-                      <div className="text-xs text-slate-500">{formatDateTime(n.updatedAt)}</div>
-                      <div className="text-xs text-slate-400">by {n.updatedBy}</div>
-                    </td>
-                    <td className="px-3 py-3 text-right" onClick={e => e.stopPropagation()}>
-                      <div className="flex gap-2 justify-end">
-                        <button
-                          onClick={() => startEdit(n)}
-                          className="text-xs text-blue-600 hover:text-blue-800 underline"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDelete(n.id)}
-                          className="text-xs text-red-600 hover:text-red-800 underline"
-                        >
-                          Delete
-                        </button>
-                      </div>
+                      {r.reportStatus ? (
+                        <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${STATUS[r.reportStatus].style}`}>{STATUS[r.reportStatus].label}</span>
+                      ) : '—'}
+                      {r.pendingTests && <div className="text-xs text-amber-700 mt-1">Tests pending</div>}
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+                  {isOpen && (
+                    <tr className="border-b border-slate-100 bg-slate-50">
+                      <td colSpan={6} className="px-4 py-4">
+                        <div className="grid gap-4 md:grid-cols-3">
+                          <div className="md:col-span-2 space-y-3">
+                            <Detail label="Diagnoses" value={r.diagnoses} />
+                            <Detail label="Secondary diagnoses" value={r.secondaryDx} />
+                            <Detail label="Addendum" value={r.addendumDx} />
+                            <Detail label="Summary" value={r.summary} />
+                          </div>
+                          <div className="space-y-3">
+                            <Detail label="Pathology #" value={r.pathNo} />
+                            <Detail label="WRMD #" value={r.wrmdNo} />
+                            <Detail label="VMACS #" value={r.vmacsNo} />
+                            <Detail label="Outcome" value={r.outcome} />
+                            <Detail label="Pathologist" value={r.pathologist} />
+                            <Detail label="Reported" value={formatDate(r.dateReported)} />
+                            <Detail label="Tests pending" value={r.pendingTests} />
+                            {r.vmacsUrl && (
+                              <a href={r.vmacsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-blue-700 hover:underline">Open the report &#8599;</a>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+            {!shown.length && <tr><td colSpan={6} className="px-3 py-8 text-center text-slate-500">No necropsy matches the search</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  if (!value) return null;
+  return (
+    <div>
+      <div className="text-xs font-semibold text-slate-500">{label}</div>
+      <div className="text-slate-700 whitespace-pre-line">{value}</div>
     </div>
   );
 }

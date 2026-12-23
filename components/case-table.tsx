@@ -9,6 +9,7 @@ import FollowUpIndicator from './follow-up-indicator';
 import TruncatedCell from './truncated-cell';
 import { useCaseSort } from './case-sort-context';
 import { formatDateTime, sortCases } from '@/lib/utils';
+import { wrmdUrl } from '@/lib/wrmd';
 
 function SortIcon({ active, direction }: { active: boolean; direction: SortDirection }) {
   return (
@@ -120,7 +121,20 @@ export default function CaseTable({ cases, category }: { cases: CaseWithDisplay[
                     )}
                   </td>
                   <td className="px-3 py-3 hidden sm:table-cell text-slate-600">
-                    {c.wrmdCaseNumber || '—'}
+                    {isRehab && wrmdUrl(c.wrmdCaseNumber) ? (
+                      <a
+                        href={wrmdUrl(c.wrmdCaseNumber)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={e => e.stopPropagation()}
+                        title="Open this bird in WRMD"
+                        className="text-blue-700 hover:underline whitespace-nowrap"
+                      >
+                        {c.wrmdCaseNumber} &#8599;
+                      </a>
+                    ) : (
+                      c.wrmdCaseNumber || '—'
+                    )}
                   </td>
                   <td className="px-3 py-3">
                     {c.species}
